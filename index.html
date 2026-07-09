@@ -69,6 +69,13 @@
     @keyframes spin { to { transform:rotate(360deg); } }
     .spinner { display:inline-block; width:16px; height:16px; border:2px solid rgba(255,255,255,.4); border-top-color:#fff; border-radius:50%; animation:spin .7s linear infinite; }
     .notice-small { font-size:12px; color:var(--muted); max-width:360px; }
+    footer.site-footer {
+      border-top:1px solid var(--border); padding:20px 24px; margin-top:24px;
+      display:flex; justify-content:center; gap:20px; flex-wrap:wrap;
+      font-size:13px; color:var(--muted);
+    }
+    footer.site-footer a { color:var(--muted); text-decoration:none; }
+    footer.site-footer a:hover { color:var(--blue); }
   </style>
 </head>
 <body>
@@ -171,6 +178,13 @@
 
 </div><!-- /dashboard -->
 </main>
+
+<footer class="site-footer">
+  <span>© 2025 Photo Cloud Space Saver</span>
+  <a href="home.html">Home</a>
+  <a href="privacy.html">Privacy Policy</a>
+  <a href="terms.html">Terms of Service</a>
+</footer>
 
 <script>
 'use strict';
