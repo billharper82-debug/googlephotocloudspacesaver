@@ -50,6 +50,7 @@
     .stat-n { font-size:28px; font-weight:700; color:var(--blue); }
     .stat-l { font-size:12px; color:var(--muted); margin-top:4px; }
     .stat.saved .stat-n { color:var(--green); }
+    .stat.freed .stat-n { color:var(--green); }
     #progress-section { display:none; }
     .prog-bar { height:8px; background:var(--border); border-radius:4px; overflow:hidden; margin:10px 0; }
     .prog-fill { height:100%; background:var(--blue); border-radius:4px; transition:width .3s; }
@@ -66,6 +67,12 @@
     .lok { color:#a6e3a1; } .lerr { color:#f38ba8; } .linf { color:#fab387; }
     #del-notice { display:none; border-left:4px solid var(--amber); background:#fffbe6; border-radius:0 8px 8px 0; padding:14px 16px; font-size:14px; line-height:1.6; margin-top:16px; }
     #del-notice strong { color:#c77f00; }
+    #del-list { max-height:220px; overflow-y:auto; margin-top:10px; background:#fff; border:1px solid var(--border); border-radius:8px; }
+    .del-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 12px; font-size:12px; border-bottom:1px solid var(--border); }
+    .del-row:last-child { border-bottom:none; }
+    .del-row span { word-break:break-all; color:var(--muted); }
+    .del-row a { flex-shrink:0; color:var(--blue); text-decoration:none; font-weight:500; }
+    .del-row a:hover { text-decoration:underline; }
     @keyframes spin { to { transform:rotate(360deg); } }
     .spinner { display:inline-block; width:16px; height:16px; border:2px solid rgba(255,255,255,.4); border-top-color:#fff; border-radius:50%; animation:spin .7s linear infinite; }
     .notice-small { font-size:12px; color:var(--muted); max-width:360px; }
@@ -141,7 +148,8 @@
     <div class="stat"><div class="stat-n" id="s-total">—</div><div class="stat-l">Photos in Google</div></div>
     <div class="stat"><div class="stat-n" id="s-pending">—</div><div class="stat-l">Pending download</div></div>
     <div class="stat"><div class="stat-n" id="s-done">—</div><div class="stat-l">Saved to disk</div></div>
-    <div class="stat saved"><div class="stat-n" id="s-saved">—</div><div class="stat-l">Space recoverable</div></div>
+    <div class="stat saved"><div class="stat-n" id="s-saved">—</div><div class="stat-l">Pending cloud delete</div></div>
+    <div class="stat freed"><div class="stat-n" id="s-freed">—</div><div class="stat-l">Freed from cloud</div></div>
   </div>
 
   <div class="card">
@@ -164,16 +172,16 @@
   </div>
 
   <div id="del-notice">
-    <strong>ℹ️ One more step to free cloud space:</strong><br>
-    Your photos are now safely on your computer. Google doesn't allow third-party apps to delete
-    photos directly — finish freeing space by doing this:
-    <ol style="margin:10px 0 0 18px;line-height:2.2">
-      <li>Open <a href="https://photos.google.com" target="_blank">photos.google.com</a></li>
-      <li>Press <kbd>Ctrl+A</kbd> / <kbd>Cmd+A</kbd> to select all</li>
-      <li>Trash icon → <strong>Move to Trash</strong></li>
-      <li>Trash → <strong>Empty Trash</strong></li>
-    </ol>
-    <p style="margin-top:10px;font-size:13px;color:var(--muted);">Only do this <strong>after</strong> confirming all photos are in your chosen folder.</p>
+    <strong>☁️ Free up Google's cloud space:</strong><br>
+    Google doesn't let third-party apps delete photos automatically — each row below links straight
+    to that photo on Google Photos so you can open it and hit the trash icon in one click. Once you've
+    trashed them there (and emptied the Google Photos trash), mark them done below.
+    <div id="del-list"></div>
+    <div class="btn-row" style="margin-top:12px">
+      <button class="btn bo" id="open-all-btn">↗ Open all in new tabs</button>
+      <button class="btn bp" id="mark-deleted-btn">✓ Mark all above as deleted from cloud</button>
+    </div>
+    <p style="margin-top:10px;font-size:13px;color:var(--muted);">Only delete a photo <strong>after</strong> confirming it's saved in your chosen folder.</p>
   </div>
 
 </div><!-- /dashboard -->
@@ -207,7 +215,6 @@ const DB = (()=>{
     async put(item){ const d=await open(); return p(d.transaction('items','readwrite').objectStore('items').put(item)); },
     async get(id){ const d=await open(); return p(d.transaction('items','readonly').objectStore('items').get(id)); },
     async all(){ const d=await open(); return new Promise((res,rej)=>{ const r=d.transaction('items','readonly').objectStore('items').getAll(); r.onsuccess=e=>res(e.target.result); r.onerror=e=>rej(e.target.error); }); },
-    async saved(){ return (await this.all()).filter(i=>i.status==='done').reduce((s,i)=>s+(i.size||0),0); },
   };
 })();
 
@@ -243,7 +250,7 @@ async function scan(){
     const pg=await API.page(tok);
     for(const it of (pg.mediaItems||[])){
       const ex=await DB.get(it.id);
-      if(!ex){ await DB.put({id:it.id,fn:it.filename,url:it.baseUrl,mime:it.mimeType,ts:it.mediaMetadata?.creationTime||'',status:'pending',size:0,lfn:null,loc:null}); n++; }
+      if(!ex){ await DB.put({id:it.id,fn:it.filename,url:it.baseUrl,mime:it.mimeType,ts:it.mediaMetadata?.creationTime||'',status:'pending',size:0,lfn:null,loc:null,cloudDeleted:false}); n++; }
       else if(ex.status==='pending') await DB.put({...ex,url:it.baseUrl});
     }
     tok=pg.nextPageToken; $$('prog-text',`Indexed ${n} new items…`);
@@ -264,7 +271,7 @@ async function sync(){
   try{
     await scan();
     const pending=(await DB.all()).filter(i=>i.status==='pending');
-    if(!pending.length){ log('All photos already saved!','lok'); $$('prog-text','All photos on disk ✓'); $('del-notice').style.display='block'; return; }
+    if(!pending.length){ log('All photos already saved!','lok'); $$('prog-text','All photos on disk ✓'); await renderDelNotice(); return; }
     log(`Downloading ${pending.length} photos…`,'linf');
     let done=0;
 
@@ -292,7 +299,7 @@ async function sync(){
     }
 
     $$('cur-file',''); log(`\nDone. ${done} photos saved.`,'lok');
-    $('del-notice').style.display='block'; await stats();
+    await renderDelNotice(); await stats();
   }finally{
     S.syncing=false; btn.disabled=false; btn.innerHTML='⬇ Sync Now';
   }
@@ -303,9 +310,26 @@ function $(id){ return document.getElementById(id); }
 function $$(id,v){ const e=$(id); if(e) e.textContent=v; }
 function show(id){ $(id).style.display='block'; }
 function log(txt,cls){ const el=$('photo-log'); const d=document.createElement('div'); d.className=cls||''; d.textContent=txt; el.appendChild(d); el.scrollTop=el.scrollHeight; }
-async function stats(){ const all=await DB.all(); const p=all.filter(i=>i.status==='pending').length,d=all.filter(i=>i.status==='done').length,sv=await DB.saved(); $$('s-total',all.length); $$('s-pending',p); $$('s-done',d); $$('s-saved',fmt(sv)); }
+async function stats(){
+  const all=await DB.all();
+  const p=all.filter(i=>i.status==='pending').length, d=all.filter(i=>i.status==='done');
+  const pendingDel=d.filter(i=>!i.cloudDeleted), freed=d.filter(i=>i.cloudDeleted);
+  $$('s-total',all.length); $$('s-pending',p); $$('s-done',d.length);
+  $$('s-saved',fmt(pendingDel.reduce((s,i)=>s+(i.size||0),0)));
+  $$('s-freed',fmt(freed.reduce((s,i)=>s+(i.size||0),0)));
+}
 function fmt(b){ if(!b) return '0 B'; const k=b/1024,m=k/1024,g=m/1024; return g>=1?g.toFixed(1)+' GB':m>=1?m.toFixed(1)+' MB':k>=1?k.toFixed(0)+' KB':b+' B'; }
 function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+
+/* ── CLOUD DELETE ASSIST ────────────────────────────────────────────────── */
+/* mediaItem.id from the Library API doubles as the photos.google.com/photo/<id> permalink */
+async function renderDelNotice(){
+  const items=(await DB.all()).filter(i=>i.status==='done'&&!i.cloudDeleted).sort((a,b)=>(a.ts||'').localeCompare(b.ts||''));
+  const list=$('del-list');
+  if(!items.length){ $('del-notice').style.display='none'; list.innerHTML=''; return; }
+  list.innerHTML=items.map(i=>`<div class="del-row"><span>${i.lfn||i.fn}</span><a href="https://photos.google.com/photo/${i.id}" target="_blank" rel="noopener">Open ↗</a></div>`).join('');
+  $('del-notice').style.display='block';
+}
 
 /* ── AUTH ───────────────────────────────────────────────────────────────── */
 let tc;
@@ -336,7 +360,7 @@ function initGIS(){
       $('dashboard').style.display='block';
       const qr=await API.quota(); const q=qr?.storageQuota;
       if(q){ const u=parseInt(q.usage,10),l=parseInt(q.limit,10),pct=l>0?(u/l)*100:0; $$('q-used',fmt(u)+' used'); $$('q-limit','of '+fmt(l)); const f=$('qfill'); f.style.width=pct.toFixed(1)+'%'; f.className='qfill'+(pct>90?' danger':pct>75?' warn':''); if(pct>75) $('quota-warn').style.display='block'; }
-      await stats();
+      await stats(); await renderDelNotice();
     },
   });
 }
@@ -374,6 +398,21 @@ window.addEventListener('load',()=>{
   $('scan-btn').addEventListener('click',async()=>{ if(!S.token){ alert('Sign in first'); return; } show('progress-section'); await scan(); });
   $('sync-btn').addEventListener('click',sync);
   $('log-btn').addEventListener('click',()=>{ const l=$('photo-log'); l.style.display=l.style.display==='none'?'block':'none'; });
+
+  $('open-all-btn').addEventListener('click',async()=>{
+    const items=(await DB.all()).filter(i=>i.status==='done'&&!i.cloudDeleted);
+    if(!items.length) return;
+    if(items.length>10 && !confirm(`This opens ${items.length} tabs — your browser may block most of them as pop-ups. Continue?`)) return;
+    for(const i of items) window.open(`https://photos.google.com/photo/${i.id}`,'_blank');
+  });
+
+  $('mark-deleted-btn').addEventListener('click',async()=>{
+    const items=(await DB.all()).filter(i=>i.status==='done'&&!i.cloudDeleted);
+    if(!items.length) return;
+    if(!confirm(`Mark ${items.length} photo(s) as deleted from Google Photos?\n\nOnly confirm once you've actually trashed them on photos.google.com and emptied the trash.`)) return;
+    for(const i of items) await DB.put({...i,cloudDeleted:true,cloudDeletedAt:Date.now()});
+    await renderDelNotice(); await stats();
+  });
 
   if(!window.showDirectoryPicker){ const w=document.createElement('div'); w.style.cssText='position:fixed;bottom:16px;right:16px;background:#d93025;color:#fff;padding:12px 16px;border-radius:8px;font-size:13px;max-width:280px;z-index:999;line-height:1.5'; w.textContent='⚠️ This app requires Chrome or Edge 86+ for folder access.'; document.body.appendChild(w); }
 });
