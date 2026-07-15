@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Photo Cloud Space Saver — Free Your Google Storage</title>
+  <meta name="description" content="Photo Cloud Space Saver downloads your Google Photos library to your computer, renames every file by date and location, and helps you safely free up Google cloud storage. Runs entirely in your browser — no server, no uploads." />
+  <meta name="google-site-verification" content="-l2bH2VNU_xR_smdq5LQBkLg7wDr5T2TcUOXaSYGIgQ" />
+  <link rel="icon" href="logo_512.png" type="image/png"/>
+  <link rel="canonical" href="home.html"/>
+  <meta property="og:title" content="Photo Cloud Space Saver — Free Your Google Storage"/>
+  <meta property="og:description" content="Download your Google Photos library to your computer, rename it automatically, and free up your Google cloud storage. 100% client-side — your photos never touch a third-party server."/>
+  <meta property="og:image" content="logo_512.png"/>
+  <meta property="og:type" content="website"/>
+  <meta name="theme-color" content="#1a73e8"/>
+  <link rel="stylesheet" href="style.css"/>
+  <style>
+    /* ── Hero ── */
+    .hero { text-align: center; padding: 72px 24px 56px; background: linear-gradient(160deg, var(--blue-tint) 0%, var(--bg) 60%); }
+    .hero-badge { display: inline-block; background: var(--surface); color: var(--blue); font-size: 13px; font-weight: 700; padding: 5px 16px; border-radius: 20px; margin-bottom: 22px; border: 1px solid var(--border); }
+    .hero h1 { font-size: 46px; font-weight: 800; line-height: 1.15; max-width: 720px; margin: 0 auto 20px; }
+    .hero h1 span { color: var(--blue); }
+    .hero p { font-size: 19px; color: var(--muted); max-width: 580px; margin: 0 auto 34px; line-height: 1.6; }
+    .hero-btns { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
+    .btn-primary { background: var(--blue); color: #fff; padding: 16px 34px; border-radius: 10px; text-decoration: none; font-size: 16px; font-weight: 700; transition: background .15s, transform .1s; }
+    .btn-primary:hover { background: var(--blue-dark); transform: translateY(-1px); }
+    .btn-secondary { background: var(--surface); color: var(--text); padding: 16px 34px; border-radius: 10px; text-decoration: none; font-size: 16px; font-weight: 600; border: 1px solid var(--border); }
+    .btn-secondary:hover { background: var(--bg-alt); }
+
+    .section-title { font-size: 30px; font-weight: 800; text-align: center; margin-bottom: 10px; }
+    .section-sub { font-size: 16px; color: var(--muted); text-align: center; margin-bottom: 44px; }
+
+    .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 22px; }
+    .step { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 28px 24px; text-align: center; box-shadow: var(--shadow-1); }
+    .step-icon { font-size: 36px; margin-bottom: 12px; }
+    .step h3 { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+    .step p { font-size: 13.5px; color: var(--muted); line-height: 1.6; }
+
+    .features-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; }
+    .feature { display: flex; gap: 16px; align-items: flex-start; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 20px; }
+    .feature-icon { font-size: 26px; flex-shrink: 0; }
+    .feature h4 { font-size: 14.5px; font-weight: 700; margin-bottom: 4px; }
+    .feature p { font-size: 13px; color: var(--muted); line-height: 1.55; }
+
+    /* ── Permissions table (what we access) ── */
+    .perm-table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; }
+    .perm-table th, .perm-table td { text-align: left; padding: 14px 16px; font-size: 13.5px; border-bottom: 1px solid var(--border); }
+    .perm-table th { background: var(--bg-alt); font-weight: 700; }
+    .perm-table tr:last-child td { border-bottom: none; }
+    .perm-table td.muted { color: var(--muted); }
+
+    .stats-bar { background: var(--blue); color: #fff; display: flex; justify-content: center; gap: 60px; flex-wrap: wrap; padding: 40px 24px; text-align: center; border-radius: var(--radius-lg); }
+    .stat-item h3 { font-size: 34px; font-weight: 800; }
+    .stat-item p { font-size: 13.5px; opacity: .9; margin-top: 4px; }
+
+    .privacy-bar { background: var(--green-tint); border: 1px solid var(--green); border-radius: var(--radius-lg); padding: 26px 30px; display: flex; align-items: center; gap: 20px; }
+    .privacy-bar .icon { font-size: 36px; flex-shrink: 0; }
+    .privacy-bar h3 { font-size: 16px; font-weight: 700; color: var(--green); margin-bottom: 6px; }
+    .privacy-bar p { font-size: 13.5px; color: var(--muted); line-height: 1.55; }
+    .privacy-bar a { color: var(--green); font-weight: 600; }
+
+    @media (max-width: 600px) {
+      .hero h1 { font-size: 30px; }
+      .hero p { font-size: 15.5px; }
+    }
+  </style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="header-inner">
+    <a href="home.html" class="brand">
+      <img src="logo_512.png" alt="Photo Cloud Space Saver logo" class="brand-logo"/>
+      Photo Cloud Space Saver
+    </a>
+    <button class="nav-toggle" id="nav-toggle" aria-label="Toggle navigation" aria-expanded="false"><span></span><span></span><span></span></button>
+    <nav class="site-nav" id="site-nav">
+      <a href="home.html" class="active">Home</a>
+      <a href="privacy.html">Privacy</a>
+      <a href="terms.html">Terms</a>
+      <a href="index.html" class="btn-launch">Open App →</a>
+    </nav>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="hero-badge">✦ Free · No signup required</div>
+  <h1>Stop paying for<br/><span>Google storage</span></h1>
+  <p>Photo Cloud Space Saver downloads your entire Google Photos library to your computer, renames every photo by date and location, and helps you safely reclaim your Google cloud storage — for free.</p>
+  <div class="hero-btns">
+    <a href="index.html" class="btn-primary">Open App — it's free</a>
+    <a href="#how-it-works" class="btn-secondary">How it works</a>
+  </div>
+</section>
+
+<div class="section" id="how-it-works">
+  <h2 class="section-title">How it works</h2>
+  <p class="section-sub">Three steps to free your Google storage — for good.</p>
+  <div class="steps">
+    <div class="step">
+      <div class="step-icon">🔑</div>
+      <h3>1. Sign in with Google</h3>
+      <p>Securely connect your Google account. The app only requests read access to your Photos library and your storage quota — nothing else.</p>
+    </div>
+    <div class="step">
+      <div class="step-icon">📂</div>
+      <h3>2. Choose a folder</h3>
+      <p>Pick any folder on your computer. Photos are saved directly there, renamed automatically by date and location.</p>
+    </div>
+    <div class="step">
+      <div class="step-icon">🗑️</div>
+      <h3>3. Sync &amp; move to Trash</h3>
+      <p>The app downloads every photo, then walks you through moving the originals to Google Photos' own Trash (recoverable — nothing is deleted permanently).</p>
+    </div>
+  </div>
+</div>
+
+<div style="background:var(--bg-alt); padding: 72px 0;">
+  <div class="section" style="padding-top:0; padding-bottom:0;">
+    <h2 class="section-title">What the app can access — and why</h2>
+    <p class="section-sub">We request the minimum Google permissions needed. Nothing more.</p>
+    <table class="perm-table">
+      <thead><tr><th>Permission requested</th><th>What it's used for</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Google Photos library</strong><br><span class="muted" style="font-size:12px;">photoslibrary.readonly</span></td><td class="muted">List and download your photos and videos so they can be saved to your computer. Read-only — the app cannot edit or delete anything in your library.</td></tr>
+        <tr><td><strong>Google Drive storage quota</strong><br><span class="muted" style="font-size:12px;">drive.metadata.readonly</span></td><td class="muted">Read your storage usage numbers only (used / total), to show the live storage dashboard. No Drive files are ever accessed.</td></tr>
+        <tr><td><strong>Basic profile</strong><br><span class="muted" style="font-size:12px;">profile, email</span></td><td class="muted">Show your name, email, and avatar in the app header so you know which account is connected.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="section">
+  <h2 class="section-title">Everything you need</h2>
+  <p class="section-sub">Built for people who've hit their Google storage limit.</p>
+  <div class="features-grid">
+    <div class="feature">
+      <div class="feature-icon">🏷️</div>
+      <div><h4>Smart photo renaming</h4><p>Every photo is renamed by date and location: <code>2024-03-15_10-30-00_Austin-TX.jpg</code>. No more IMG_4821.</p></div>
+    </div>
+    <div class="feature">
+      <div class="feature-icon">📍</div>
+      <div><h4>GPS location tagging</h4><p>Reads GPS data from your photo's EXIF metadata and reverse-geocodes it to a real city name automatically.</p></div>
+    </div>
+    <div class="feature">
+      <div class="feature-icon">🔄</div>
+      <div><h4>Never downloads twice</h4><p>Tracks every photo it has saved locally. Sync as often as you like — already-downloaded photos are safely skipped.</p></div>
+    </div>
+    <div class="feature">
+      <div class="feature-icon">🗑️</div>
+      <div><h4>Guided, safe cleanup</h4><p>Once photos are confirmed saved, the app tracks which are ready to move to Google Photos' Trash — recoverable, never permanent.</p></div>
+    </div>
+    <div class="feature">
+      <div class="feature-icon">💻</div>
+      <div><h4>Runs in your browser</h4><p>No app to install. Open it in Chrome or Edge — photos go directly from Google to your hard drive.</p></div>
+    </div>
+    <div class="feature">
+      <div class="feature-icon">🆓</div>
+      <div><h4>Completely free</h4><p>No subscription, no payment, no account needed beyond your Google login. Free forever.</p></div>
+    </div>
+  </div>
+</div>
+
+<div class="section" style="padding-top:0;">
+  <div class="stats-bar">
+    <div class="stat-item"><h3>100%</h3><p>Free to use</p></div>
+    <div class="stat-item"><h3>0 servers</h3><p>Your photos never leave your device</p></div>
+    <div class="stat-item"><h3>15 GB</h3><p>Free Google storage you can reclaim</p></div>
+  </div>
+</div>
+
+<div class="section" style="padding-top:0;">
+  <div class="privacy-bar">
+    <div class="icon">🔒</div>
+    <div>
+      <h3>Your photos never touch our servers</h3>
+      <p>Photo Cloud Space Saver runs entirely in your browser. Photos are downloaded directly from Google to your computer. We have no servers, no database, and no analytics. We never see your photos. <a href="privacy.html">Read our full privacy policy →</a></p>
+    </div>
+  </div>
+</div>
+
+<div style="text-align:center; padding: 8px 24px 88px; background: linear-gradient(160deg, var(--bg) 0%, var(--blue-tint) 100%);">
+  <h2 style="font-size:30px;font-weight:800;margin-bottom:16px;">Ready to free your storage?</h2>
+  <p style="color:var(--muted);font-size:16px;margin-bottom:32px;">It takes less than 5 minutes to set up and start syncing.</p>
+  <a href="index.html" class="btn-primary" style="font-size:16px;padding:18px 44px;">Open Photo Cloud Space Saver →</a>
+</div>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <span class="footer-copy">© 2026 Photo Cloud Space Saver</span>
+    <span class="footer-credit">Developed by <strong>Suman Gona</strong></span>
+  </div>
+</footer>
+
+<script>
+  document.getElementById('nav-toggle').addEventListener('click', function () {
+    var nav = document.getElementById('site-nav');
+    var open = nav.classList.toggle('open');
+    this.setAttribute('aria-expanded', open);
+  });
+</script>
+</body>
+</html>

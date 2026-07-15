@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Admin — Photo Cloud Space Saver</title>
+  <meta name="robots" content="noindex, nofollow"/>
+  <link rel="icon" href="logo_512.png" type="image/png"/>
+  <meta name="theme-color" content="#1a73e8"/>
+  <link rel="stylesheet" href="style.css"/>
+  <script src="config.js"></script>
+  <script type="module" src="firebase-store.js"></script>
+  <style>
+    #login-screen, #panel-screen, #boot-loading { display: none; }
+    #boot-loading { flex-direction: column; align-items: center; justify-content: center; min-height: 40vh; gap: 16px; }
+    #boot-loading .spinner { width: 30px; height: 30px; border-color: var(--border); border-top-color: var(--blue); }
+    .badge { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 3px 10px; border-radius: 20px; }
+    .badge.live { background: var(--green-tint); color: var(--green); }
+    .badge.none { background: var(--red-tint); color: var(--red); }
+    .warn-box { background: var(--red-tint); border: 1px solid var(--red); border-radius: var(--radius-md); padding: 14px 16px; font-size: 13px; color: var(--text); margin-bottom: 20px; line-height: 1.6; }
+    .save-status { font-size: 13px; margin-top: 10px; display: none; }
+    .save-status.ok { color: var(--green); } .save-status.err { color: var(--red); }
+  </style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="header-inner">
+    <a href="home.html" class="brand">
+      <img src="logo_512.png" alt="Photo Cloud Space Saver logo" class="brand-logo"/>
+      Photo Cloud Space Saver
+    </a>
+    <nav class="site-nav">
+      <span style="font-size:14px;color:var(--muted);font-weight:600;">🛠️ Admin</span>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <div class="warn-box">
+    ⚠️ <strong>Testing-only login.</strong> This admin gate currently checks a hardcoded credential in the page's
+    source, not real authentication — replace it with Firebase Authentication (or another real login) before
+    this goes to production.
+  </div>
+
+  <div id="boot-loading"><span class="spinner"></span><p class="hero-sub" style="margin:0;">Loading…</p></div>
+
+  <!-- Login -->
+  <div id="login-screen" class="card" style="max-width:420px;margin:40px auto;">
+    <div class="card-title">🔐 Admin sign-in</div>
+    <div class="input-group">
+      <label>Username</label>
+      <input type="text" id="admin-user" autocomplete="username"/>
+    </div>
+    <div class="input-group">
+      <label>Password</label>
+      <input type="password" id="admin-pass" autocomplete="current-password"/>
+    </div>
+    <button class="btn bp" id="admin-login-btn" style="width:100%;justify-content:center;">Sign in</button>
+    <p id="admin-login-error" class="hint" style="color:var(--red);display:none;">Incorrect username or password.</p>
+  </div>
+
+  <!-- Panel -->
+  <div id="panel-screen">
+    <div class="card" id="firebase-warning" style="display:none;border-color:var(--red);">
+      <div class="card-title">⚠️ Firebase not configured</div>
+      <p class="card-sub">
+        <code>firebase-config.js</code> still has placeholder values, so nothing you save here will reach other
+        users yet. Replace those placeholders with your real Firebase project config, then reload this page.
+      </p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">⚙️ Google OAuth Client ID</div>
+      <p class="card-sub">
+        This is the one setting every visitor's sign-in depends on. Regular users never see this screen.
+        Saving here writes directly to Firestore — it takes effect for every visitor immediately, with no redeploy.
+      </p>
+
+      <p style="font-size:13px;margin-bottom:16px;">Status: <span class="badge" id="source-badge">—</span></p>
+
+      <div class="input-group">
+        <label>Google OAuth Web Client ID</label>
+        <input type="text" id="cid-input" placeholder="xxxxxxxxx.apps.googleusercontent.com"/>
+        <p class="hint">
+          Go to <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Google Cloud Console</a> →
+          Credentials → Create OAuth Client ID → type: <strong>Web application</strong>.<br>
+          Add your production origin (and <code>http://localhost</code> if testing locally) as an Authorized JavaScript origin.
+        </p>
+      </div>
+      <button class="btn bp" id="save-btn">Save for all users</button>
+      <p class="save-status" id="save-status"></p>
+    </div>
+
+    <div class="btn-row">
+      <a class="btn bo" href="index.html">← Open App</a>
+      <button class="btn bd" id="admin-logout-btn">Log out</button>
+    </div>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <span class="footer-copy">© 2026 Photo Cloud Space Saver</span>
+    <span class="footer-credit">Developed by <strong>Suman Gona</strong></span>
+  </div>
+</footer>
+
+<script>
+'use strict';
+
+// TESTING ONLY — hardcoded credentials, replace with real auth before production.
+const ADMIN_USER = 'admin';
+const ADMIN_PASS = 'admin123';
+
+function $(id){ return document.getElementById(id); }
+
+function isLoggedIn(){ return sessionStorage.getItem('cc_admin_auth') === '1'; }
+
+async function showPanel(){
+  $('login-screen').style.display = 'none';
+  $('panel-screen').style.display = 'block';
+  await refreshPanel();
+}
+function showLogin(){
+  $('panel-screen').style.display = 'none';
+  $('login-screen').style.display = 'block';
+}
+
+async function refreshPanel(){
+  const configured = window.PhotoCloudConfig && window.PhotoCloudConfig.isFirebaseConfigured;
+  $('firebase-warning').style.display = configured ? 'none' : 'block';
+
+  const badge = $('source-badge');
+  if (!configured) {
+    badge.textContent = 'Firebase not configured';
+    badge.className = 'badge none';
+    $('cid-input').value = (window.APP_CONFIG && window.APP_CONFIG.clientId) || '';
+    return;
+  }
+
+  const current = await window.PhotoCloudConfig.getClientId();
+  if (current) {
+    badge.textContent = 'live in Firestore — applies to all users';
+    badge.className = 'badge live';
+  } else {
+    badge.textContent = 'not configured yet';
+    badge.className = 'badge none';
+  }
+  $('cid-input').value = current;
+}
+
+window.addEventListener('load', async () => {
+  $('boot-loading').style.display = 'none';
+  if (isLoggedIn()) await showPanel(); else showLogin();
+
+  $('admin-login-btn').addEventListener('click', () => {
+    const u = $('admin-user').value.trim();
+    const p = $('admin-pass').value;
+    if (u === ADMIN_USER && p === ADMIN_PASS) {
+      sessionStorage.setItem('cc_admin_auth', '1');
+      $('admin-login-error').style.display = 'none';
+      showPanel();
+    } else {
+      $('admin-login-error').style.display = 'block';
+    }
+  });
+
+  $('admin-logout-btn').addEventListener('click', () => {
+    sessionStorage.removeItem('cc_admin_auth');
+    showLogin();
+  });
+
+  $('save-btn').addEventListener('click', async () => {
+    const v = $('cid-input').value.trim();
+    if (!v.includes('.apps.googleusercontent.com')) { alert('Invalid Client ID — must end with .apps.googleusercontent.com'); return; }
+    const status = $('save-status');
+    try {
+      await window.PhotoCloudConfig.setClientId(v);
+      status.textContent = '✓ Saved — now live for every visitor.';
+      status.className = 'save-status ok';
+      status.style.display = 'block';
+      await refreshPanel();
+    } catch (e) {
+      status.textContent = '✗ ' + e.message;
+      status.className = 'save-status err';
+      status.style.display = 'block';
+    }
+  });
+});
+</script>
+</body>
+</html>

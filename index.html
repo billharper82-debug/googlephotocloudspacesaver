@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Photo Cloud Space Saver — Free Your Google Storage</title>
+  <meta name="description" content="Download your Google Photos library to your computer, rename it by date and location, and free up your Google cloud storage. Runs entirely in your browser." />
+  <meta name="google-site-verification" content="-l2bH2VNU_xR_smdq5LQBkLg7wDr5T2TcUOXaSYGIgQ" />
+  <link rel="icon" href="logo_512.png" type="image/png"/>
+  <meta name="theme-color" content="#1a73e8"/>
+  <link rel="stylesheet" href="style.css"/>
+  <script src="config.js"></script>
+  <script type="module" src="firebase-store.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/exif-js/2.3.0/exif.js"></script>
+  <style>
+    #user-auth { display: none; align-items: center; gap: 14px; }
+    #conn-status { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); border-right: 1px solid var(--border); padding-right: 12px; }
+    #conn-status .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); flex-shrink: 0; }
+    #conn-status.connected .dot { background: var(--green); }
+    #conn-status.connected #conn-text { color: var(--green); font-weight: 600; }
+    #user-chip { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); background: var(--bg-alt); border: 1px solid var(--border); border-radius: 20px; padding: 6px 8px 6px 14px; }
+    #user-chip img { width: 24px; height: 24px; border-radius: 50%; }
+    #sign-out-btn { background: none; border: none; cursor: pointer; color: var(--red); font-size: 13px; padding: 4px 6px; }
+
+    /* ── Boot / loading ── */
+    #boot-loading { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: calc(100vh - var(--header-h) - 64px); gap: 16px; }
+    #boot-loading .spinner { width: 30px; height: 30px; border-color: var(--border); border-top-color: var(--blue); }
+
+    /* ── Sign-in ── */
+    #sign-in-screen { display: none; flex-direction: column; align-items: center; justify-content: center; min-height: calc(100vh - var(--header-h) - 64px); text-align: center; gap: 22px; padding: 40px 24px; }
+    .hero-title { font-size: 34px; font-weight: 800; }
+    .hero-sub { font-size: 16px; color: var(--muted); max-width: 460px; line-height: 1.6; }
+    .features { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px 28px; text-align: left; list-style: none; width: 100%; max-width: 460px; box-shadow: var(--shadow-1); }
+    .features li { display: flex; gap: 10px; padding: 7px 0; font-size: 14px; }
+    .features li::before { content: "✓"; color: var(--green); font-weight: 700; flex-shrink: 0; }
+    .perm-box { width: 100%; max-width: 460px; background: var(--blue-tint); border: 1px solid var(--blue); border-radius: var(--radius-lg); padding: 18px 22px; text-align: left; }
+    .perm-box h3 { font-size: 13px; font-weight: 700; margin-bottom: 10px; }
+    .perm-box ul { list-style: none; }
+    .perm-box li { font-size: 13px; color: var(--text); padding: 5px 0; display: flex; gap: 8px; }
+    .perm-box li b { flex-shrink: 0; }
+    .notice-small { font-size: 12px; color: var(--muted); max-width: 400px; }
+
+    /* ── Not configured ── */
+    #not-configured-screen { display: none; flex-direction: column; align-items: center; justify-content: center; min-height: calc(100vh - var(--header-h) - 64px); text-align: center; gap: 14px; padding: 40px 24px; }
+
+    /* ── Dashboard ── */
+    #dashboard { display: none; }
+
+    /* Stepper */
+    .stepper { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; gap: 4px; }
+    .step-item { display: flex; align-items: center; gap: 8px; flex: 1; }
+    .step-dot { width: 26px; height: 26px; border-radius: 50%; background: var(--bg-alt); border: 2px solid var(--border); color: var(--muted); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex-shrink: 0; transition: all .15s; }
+    .step-item.active .step-dot { border-color: var(--blue); color: var(--blue); background: var(--blue-tint); }
+    .step-item.done .step-dot { border-color: var(--green); background: var(--green); color: #fff; }
+    .step-label { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+    .step-item.active .step-label, .step-item.done .step-label { color: var(--text); font-weight: 600; }
+    .step-line { flex: 1; height: 2px; background: var(--border); margin: 0 6px; }
+    .step-item.done + .step-line { background: var(--green); }
+    @media (max-width: 620px) { .step-label { display: none; } }
+
+    .quota-row { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+    .quota-bar { height: 10px; background: var(--bg-alt); border-radius: 5px; overflow: hidden; margin-bottom: 6px; }
+    .qfill { height: 100%; background: var(--blue); border-radius: 5px; transition: width .6s; }
+    .qfill.warn { background: var(--amber); } .qfill.danger { background: var(--red); }
+    #quota-warn { display: none; font-size: 13px; color: var(--red); margin-top: 6px; }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .stat { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px 18px; text-align: center; box-shadow: var(--shadow-1); }
+    .stat-n { font-size: 26px; font-weight: 800; color: var(--blue); }
+    .stat-l { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+    .stat.saved .stat-n { color: var(--green); }
+    .stat.trashed .stat-n { color: var(--amber); }
+
+    #progress-section { display: none; }
+    .prog-bar { height: 8px; background: var(--bg-alt); border-radius: 4px; overflow: hidden; margin: 10px 0; }
+    .prog-fill { height: 100%; background: var(--blue); border-radius: 4px; transition: width .3s; }
+    #prog-text { font-size: 13px; color: var(--muted); }
+    #cur-file { font-size: 12px; color: var(--muted); margin-top: 4px; word-break: break-all; }
+
+    #folder-display { display: none; align-items: center; gap: 8px; background: var(--bg-alt); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; font-size: 13px; color: var(--muted); margin-bottom: 16px; }
+    #folder-display span { color: var(--text); font-weight: 600; }
+    #photo-log { display: none; max-height: 240px; overflow-y: auto; font-size: 12px; font-family: 'SFMono-Regular', Consolas, monospace; background: #1e1e2e; color: #cdd6f4; border-radius: 8px; padding: 12px 14px; margin-top: 12px; line-height: 1.7; }
+    .lok { color: #a6e3a1; } .lerr { color: #f38ba8; } .linf { color: #fab387; }
+
+    #trash-card { display: none; }
+    #trash-card .card-title strong { color: var(--amber); }
+
+    .browser-warning { position: fixed; bottom: 72px; right: 16px; background: var(--red); color: #fff; padding: 12px 16px; border-radius: 8px; font-size: 13px; max-width: 280px; z-index: 40; line-height: 1.5; box-shadow: var(--shadow-2); }
+  </style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="header-inner">
+    <a href="home.html" class="brand">
+      <img src="logo_512.png" alt="Photo Cloud Space Saver logo" class="brand-logo"/>
+      Photo Cloud Space Saver
+    </a>
+    <button class="nav-toggle" id="nav-toggle" aria-label="Toggle navigation" aria-expanded="false"><span></span><span></span><span></span></button>
+    <nav class="site-nav" id="site-nav">
+      <a href="home.html">Home</a>
+      <a href="privacy.html">Privacy</a>
+      <a href="terms.html">Terms</a>
+      <div id="user-auth">
+        <div id="conn-status"><span class="dot"></span><span id="conn-text">Not connected</span></div>
+        <div id="user-chip">
+          <img id="u-avatar" src="" alt="" onerror="this.style.display='none'" />
+          <span id="u-email"></span>
+          <button id="sign-out-btn" title="Sign out">✕</button>
+        </div>
+      </div>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+<!-- Boot loading (shown while fetching the shared config from Firestore) -->
+<div id="boot-loading">
+  <span class="spinner"></span>
+  <p class="hero-sub" style="margin:0;">Loading…</p>
+</div>
+
+<!-- Sign-in -->
+<div id="sign-in-screen">
+  <div style="font-size:64px">☁️</div>
+  <h1 class="hero-title">Free your Google storage</h1>
+  <p class="hero-sub">Photo Cloud Space Saver downloads your Google Photos to your computer, renames them by date &amp; location, and helps you reclaim cloud space — for free.</p>
+
+  <ul class="features">
+    <li>Saves photos as <code>2024-03-15_10-30-00_Austin-TX.jpg</code></li>
+    <li>Writes directly to a folder you pick on your hard drive</li>
+    <li>Tracks what's already saved — never downloads twice</li>
+    <li>Shows exactly how much cloud space you can recover</li>
+    <li>Runs entirely in your browser — nothing goes to any server</li>
+  </ul>
+
+  <div class="perm-box">
+    <h3>🔒 What we'll ask permission for</h3>
+    <ul>
+      <li><b>👀</b> View your Google Photos library (read-only, to download it)</li>
+      <li><b>📊</b> View your Drive storage quota (usage numbers only — no files)</li>
+      <li><b>🙂</b> Your name, email &amp; photo (to show who's signed in)</li>
+    </ul>
+  </div>
+
+  <button class="btn bp" id="sign-in-btn" style="font-size:16px;padding:14px 32px;">Sign in with Google</button>
+  <p class="notice-small">Requires Chrome or Edge 86+. Your photos go directly to your computer — see our <a href="privacy.html">Privacy Policy</a>.</p>
+</div>
+
+<!-- Not configured (shown only if no admin has set an OAuth Client ID yet) -->
+<div id="not-configured-screen">
+  <div style="font-size:56px">🛠️</div>
+  <h1 class="hero-title" style="font-size:26px;">This app isn't set up yet</h1>
+  <p class="hero-sub">The site administrator hasn't configured Google sign-in yet. Please check back later or contact your administrator.</p>
+</div>
+
+<!-- Dashboard -->
+<div id="dashboard">
+
+  <div class="stepper" aria-label="Progress">
+    <div class="step-item done" id="step-1"><span class="step-dot">✓</span><span class="step-label">Connect</span></div>
+    <div class="step-line"></div>
+    <div class="step-item" id="step-2"><span class="step-dot">2</span><span class="step-label">Choose folder</span></div>
+    <div class="step-line"></div>
+    <div class="step-item" id="step-3"><span class="step-dot">3</span><span class="step-label">Sync</span></div>
+    <div class="step-line"></div>
+    <div class="step-item" id="step-4"><span class="step-dot">4</span><span class="step-label">Move to Trash</span></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📊 Google Storage</div>
+    <div class="quota-row"><span id="q-used">Loading…</span><span id="q-limit"></span></div>
+    <div class="quota-bar"><div class="qfill" id="qfill" style="width:0%"></div></div>
+    <div id="quota-warn">⚠️ Storage almost full — sync now to free space</div>
+  </div>
+
+  <div class="stats-grid">
+    <div class="stat"><div class="stat-n" id="s-total">—</div><div class="stat-l">Photos in Google</div></div>
+    <div class="stat"><div class="stat-n" id="s-pending">—</div><div class="stat-l">Pending download</div></div>
+    <div class="stat"><div class="stat-n" id="s-done">—</div><div class="stat-l">Saved to disk</div></div>
+    <div class="stat trashed"><div class="stat-n" id="s-trashed">—</div><div class="stat-l">Moved to Trash</div></div>
+    <div class="stat saved"><div class="stat-n" id="s-saved">—</div><div class="stat-l">Space recoverable</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📁 Destination folder</div>
+    <div id="folder-display">📂 Saving to: <span id="folder-name"></span></div>
+    <div class="btn-row">
+      <button class="btn bo" id="pick-btn">📂 Choose folder</button>
+      <button class="btn bp" id="sync-btn" disabled>⬇ Sync Now</button>
+      <button class="btn bo" id="scan-btn">🔍 Scan library</button>
+      <button class="btn bo" id="log-btn" style="display:none">📋 Toggle log</button>
+    </div>
+  </div>
+
+  <div class="card" id="progress-section">
+    <div class="card-title">⏳ <span id="prog-title">Working…</span></div>
+    <div class="prog-bar"><div class="prog-fill" id="prog-fill" style="width:0%"></div></div>
+    <div id="prog-text" role="status" aria-live="polite">Starting…</div>
+    <div id="cur-file"></div>
+    <div id="photo-log" aria-live="polite"></div>
+  </div>
+
+  <div class="card" id="trash-card">
+    <div class="card-title">🗑️ Move synced photos to Trash</div>
+    <p class="card-sub">
+      Google doesn't let third-party apps move or delete photos directly — that step has to happen on
+      Google's own site. <strong id="trash-count">0</strong> photo(s) are safely saved to your folder and ready.
+    </p>
+    <ol style="margin:0 0 14px 18px;line-height:2.2;font-size:14px;">
+      <li>Click <strong>Open Google Photos</strong> below</li>
+      <li>Press <kbd>Ctrl+A</kbd> / <kbd>Cmd+A</kbd> to select all</li>
+      <li>Trash icon → <strong>Move to Trash</strong> — this is recoverable, not permanent (Google keeps trashed items for ~60 days)</li>
+    </ol>
+    <div class="btn-row">
+      <a class="btn bp" href="https://photos.google.com" target="_blank" rel="noopener">↗ Open Google Photos</a>
+      <button class="btn bo" id="mark-trashed-btn">✓ I moved them to Trash</button>
+    </div>
+    <p class="notice-small" style="margin-top:10px;">Only do this <strong>after</strong> confirming the photos exist in your chosen folder. This app never permanently deletes anything — it only helps you track which photos are safe to trash on Google's side.</p>
+  </div>
+
+</div><!-- /dashboard -->
+</main>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <span class="footer-copy">© 2026 Photo Cloud Space Saver</span>
+    <span class="footer-credit">Developed by <strong>Suman Gona</strong></span>
+  </div>
+</footer>
+
+<script>
+'use strict';
+
+document.getElementById('nav-toggle').addEventListener('click', function () {
+  var nav = document.getElementById('site-nav');
+  var open = nav.classList.toggle('open');
+  this.setAttribute('aria-expanded', open);
+});
+
+/* ── CONFIG ─────────────────────────────────────────────────────────────── */
+// The Client ID is set once by the site admin (see admin.html) and stored in
+// Firestore, so every visitor reads the same value on load — regular users
+// never see or enter this. Resolved once at boot into Config.clientId below.
+const Config = { clientId: '' };
+
+/* ── STATE ──────────────────────────────────────────────────────────────── */
+const S = { token:null, email:'', avatar:'', dir:null, syncing:false, stop:false };
+
+/* ── INDEXED DB ─────────────────────────────────────────────────────────── */
+const DB = (()=>{
+  let _db;
+  function open(){ if(_db) return Promise.resolve(_db); return new Promise((res,rej)=>{ const r=indexedDB.open('cc3',1); r.onupgradeneeded=e=>{ const d=e.target.result; if(!d.objectStoreNames.contains('items')){ const s=d.createObjectStore('items',{keyPath:'id'}); s.createIndex('st','status'); } }; r.onsuccess=e=>{ _db=e.target.result; res(_db); }; r.onerror=e=>rej(e.target.error); }); }
+  const p=r=>new Promise((res,rej)=>{ r.onsuccess=e=>res(e.target.result); r.onerror=e=>rej(e.target.error); });
+  return {
+    async put(item){ const d=await open(); return p(d.transaction('items','readwrite').objectStore('items').put(item)); },
+    async get(id){ const d=await open(); return p(d.transaction('items','readonly').objectStore('items').get(id)); },
+    async all(){ const d=await open(); return new Promise((res,rej)=>{ const r=d.transaction('items','readonly').objectStore('items').getAll(); r.onsuccess=e=>res(e.target.result); r.onerror=e=>rej(e.target.error); }); },
+    async saved(){ return (await this.all()).filter(i=>i.status==='done').reduce((s,i)=>s+(i.size||0),0); },
+  };
+})();
+
+/* ── GOOGLE PHOTOS API ──────────────────────────────────────────────────── */
+const API = {
+  async req(url,o={}){ const r=await fetch(url,{...o,headers:{Authorization:`Bearer ${S.token}`,'Content-Type':'application/json',...(o.headers||{})}}); if(!r.ok) throw new Error(`${r.status} ${r.statusText}`); return r; },
+  async page(tok){ const p=new URLSearchParams({pageSize:'100'}); if(tok) p.set('pageToken',tok); return (await this.req(`https://photoslibrary.googleapis.com/v1/mediaItems?${p}`)).json(); },
+  async dl(url){ const r=await fetch(`${url}=d`,{headers:{Authorization:`Bearer ${S.token}`}}); if(!r.ok) throw new Error(`HTTP ${r.status}`); return r.blob(); },
+  async quota(){ try{ return (await this.req('https://www.googleapis.com/drive/v3/about?fields=storageQuota')).json(); }catch{return null;} },
+};
+
+/* ── FILENAME ───────────────────────────────────────────────────────────── */
+function fname(orig, ts, loc){
+  const d=new Date(ts||Date.now()); const z=n=>String(n).padStart(2,'0');
+  const dt=`${d.getUTCFullYear()}-${z(d.getUTCMonth()+1)}-${z(d.getUTCDate())}_${z(d.getUTCHours())}-${z(d.getUTCMinutes())}-${z(d.getUTCSeconds())}`;
+  const ext=(orig.split('.').pop()||'jpg').toLowerCase().slice(0,5);
+  const l=loc?'_'+loc.replace(/[^A-Za-z0-9_\-]/g,'').slice(0,40):'';
+  return `${dt}${l}.${ext}`;
+}
+
+/* ── EXIF GPS ────────────────────────────────────────────────────────────── */
+function gps(blob){ return new Promise(res=>{ if(typeof EXIF==='undefined') return res(null); const img=new Image(),u=URL.createObjectURL(blob); img.onload=()=>{ try{ EXIF.getData(img,function(){ URL.revokeObjectURL(u); const la=EXIF.getTag(this,'GPSLatitude'),lr=EXIF.getTag(this,'GPSLatitudeRef'),lo=EXIF.getTag(this,'GPSLongitude'),lor=EXIF.getTag(this,'GPSLongitudeRef'); if(la&&lo){ const dec=([a,b,c])=>a+b/60+c/3600; res({lat:dec(la)*(lr==='S'?-1:1),lon:dec(lo)*(lor==='W'?-1:1)}); }else res(null); }); }catch{ URL.revokeObjectURL(u); res(null); } }; img.onerror=()=>{ URL.revokeObjectURL(u); res(null); }; img.src=u; }); }
+
+const _gc=new Map();
+async function geo(lat,lon){ const k=`${lat.toFixed(2)},${lon.toFixed(2)}`; if(_gc.has(k)) return _gc.get(k); try{ const r=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json`,{headers:{'Accept-Language':'en','User-Agent':'PhotoCloudSpaceSaver/1.0'}}); const d=await r.json(); const city=d.address?.city||d.address?.town||d.address?.village||d.address?.county; const cc=d.address?.country_code?.toUpperCase(); const label=city&&cc?`${city.replace(/ /g,'-')}_${cc}`:null; _gc.set(k,label); return label; }catch{return null;} }
+
+/* ── SYNC ENGINE ────────────────────────────────────────────────────────── */
+async function scan(){
+  show('progress-section');
+  $$('prog-title','Scanning Google Photos…');
+  let tok=null,n=0;
+  do{
+    const pg=await API.page(tok);
+    for(const it of (pg.mediaItems||[])){
+      const ex=await DB.get(it.id);
+      if(!ex){ await DB.put({id:it.id,fn:it.filename,url:it.baseUrl,mime:it.mimeType,ts:it.mediaMetadata?.creationTime||'',status:'pending',size:0,lfn:null,loc:null,trashed:false}); n++; }
+      else if(ex.status==='pending') await DB.put({...ex,url:it.baseUrl});
+    }
+    tok=pg.nextPageToken; $$('prog-text',`Indexed ${n} new items…`);
+  } while(tok);
+  await stats();
+  $$('prog-text',`Scan done — ${n} new photos found`);
+  log(`Scan complete: ${n} new items.`,'linf');
+  return n;
+}
+
+async function sync(){
+  if(!S.dir){ alert('Please choose a folder first.'); return; }
+  if(S.syncing) return;
+  S.syncing=true; S.stop=false;
+  const btn=$('sync-btn'); btn.disabled=true; btn.innerHTML='<span class="spinner"></span> Syncing…';
+  $('photo-log').style.display='block'; $('log-btn').style.display='inline-flex';
+
+  try{
+    await scan();
+    const pending=(await DB.all()).filter(i=>i.status==='pending');
+    if(!pending.length){ log('All photos already saved!','lok'); $$('prog-text','All photos on disk ✓'); setStep(3,'done'); await updateTrashCard(); return; }
+    log(`Downloading ${pending.length} photos…`,'linf');
+    let done=0;
+
+    for(const it of pending){
+      if(S.stop){ log('Stopped.','linf'); break; }
+      $$('cur-file',`⬇ ${it.fn}`);
+      try{
+        const blob=await API.dl(it.url);
+        let loc=null;
+        if(it.mime?.startsWith('image/')){
+          const g=await gps(blob);
+          if(g){ await sleep(1100); loc=await geo(g.lat,g.lon); }
+        }
+        const newn=fname(it.fn,it.ts,loc);
+        const fh=await S.dir.getFileHandle(newn,{create:true});
+        const wr=await fh.createWritable();
+        await wr.write(blob); await wr.close();
+        await DB.put({...it,status:'done',lfn:newn,loc,size:blob.size,at:Date.now(),trashed:false});
+        done++;
+        $('prog-fill').style.width=Math.round(done/pending.length*100)+'%';
+        $$('prog-text',`${done} / ${pending.length}`);
+        log(`✓ ${newn} (${fmt(blob.size)})`,'lok');
+        await stats();
+      }catch(e){ log(`✗ ${it.fn} — ${e.message}`,'lerr'); await DB.put({...it,status:'failed'}); }
+    }
+
+    $$('cur-file',''); log(`\nDone. ${done} photos saved.`,'lok');
+    setStep(3,'done'); await stats(); await updateTrashCard();
+  }finally{
+    S.syncing=false; btn.disabled=false; btn.innerHTML='⬇ Sync Now';
+  }
+}
+
+/* ── UI HELPERS ─────────────────────────────────────────────────────────── */
+function $(id){ return document.getElementById(id); }
+function $$(id,v){ const e=$(id); if(e) e.textContent=v; }
+function show(id){ $(id).style.display='block'; }
+function log(txt,cls){ const el=$('photo-log'); const d=document.createElement('div'); d.className=cls||''; d.textContent=txt; el.appendChild(d); el.scrollTop=el.scrollHeight; }
+async function stats(){ const all=await DB.all(); const p=all.filter(i=>i.status==='pending').length,d=all.filter(i=>i.status==='done').length,tr=all.filter(i=>i.status==='done'&&i.trashed).length,sv=await DB.saved(); $$('s-total',all.length); $$('s-pending',p); $$('s-done',d); $$('s-trashed',tr); $$('s-saved',fmt(sv)); }
+function fmt(b){ if(!b) return '0 B'; const k=b/1024,m=k/1024,g=m/1024; return g>=1?g.toFixed(1)+' GB':m>=1?m.toFixed(1)+' MB':k>=1?k.toFixed(0)+' KB':b+' B'; }
+function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+
+/* ── STEPPER ────────────────────────────────────────────────────────────── */
+function setStep(n, state){
+  const el=$('step-'+n); if(!el) return;
+  el.classList.remove('active','done');
+  el.classList.add(state);
+  el.querySelector('.step-dot').textContent = state==='done' ? '✓' : n;
+}
+
+/* ── TRASH TRACKING ─────────────────────────────────────────────────────── */
+async function updateTrashCard(){
+  const eligible=(await DB.all()).filter(i=>i.status==='done'&&!i.trashed);
+  $$('trash-count',eligible.length);
+  $('trash-card').style.display=eligible.length>0?'block':'none';
+  if(eligible.length>0) setStep(4,'active');
+}
+async function markTrashed(){
+  const eligible=(await DB.all()).filter(i=>i.status==='done'&&!i.trashed);
+  for(const it of eligible) await DB.put({...it,trashed:true});
+  log(`Marked ${eligible.length} photo(s) as moved to Trash.`,'lok');
+  setStep(4,'done');
+  await stats(); await updateTrashCard();
+}
+
+/* ── CONNECTION STATUS ──────────────────────────────────────────────────── */
+function setConnected(on){
+  const el=$('conn-status');
+  el.classList.toggle('connected',on);
+  $$('conn-text',on?'Connected to Google Photos':'Not connected');
+}
+
+/* ── AUTH ───────────────────────────────────────────────────────────────── */
+let tc;
+function initGIS(){
+  if(!Config.clientId) return;
+  tc=google.accounts.oauth2.initTokenClient({
+    client_id:Config.clientId,
+    scope:'https://www.googleapis.com/auth/photoslibrary.readonly https://www.googleapis.com/auth/drive.metadata.readonly profile email',
+    prompt:'consent',
+    include_granted_scopes:false,
+    callback:async resp=>{
+      if(resp.error){ alert('Auth error: '+resp.error); return; }
+      S.token=resp.access_token;
+      // Debug: verify Photos scope is in token
+      try{
+        const ti=await fetch(`https://www.googleapis.com/oauth2/v1/tokeninfo?access_token=${S.token}`);
+        const info=await ti.json();
+        console.log('Token scopes:', info.scope);
+        if(!info.scope||!info.scope.includes('photoslibrary')){
+          setConnected(false);
+          alert('⚠️ Photos scope was NOT granted.\n\nPlease sign out and sign in again — when Google shows the permission screen, make sure to click Allow for all permissions including Google Photos.');
+          return;
+        }
+      }catch(e){ console.warn('tokeninfo check failed',e); }
+      try{ const r=await fetch('https://www.googleapis.com/oauth2/v3/userinfo',{headers:{Authorization:`Bearer ${S.token}`}}); const u=await r.json(); S.email=u.email||''; S.avatar=u.picture||''; }catch{}
+      $$('u-email',S.email); $('u-avatar').src=S.avatar;
+      $('user-auth').style.display='flex';
+      setConnected(true);
+      $('sign-in-screen').style.display='none';
+      $('dashboard').style.display='block';
+      const qr=await API.quota(); const q=qr?.storageQuota;
+      if(q){ const u=parseInt(q.usage,10),l=parseInt(q.limit,10),pct=l>0?(u/l)*100:0; $$('q-used',fmt(u)+' used'); $$('q-limit','of '+fmt(l)); const f=$('qfill'); f.style.width=pct.toFixed(1)+'%'; f.className='qfill'+(pct>90?' danger':pct>75?' warn':''); if(pct>75) $('quota-warn').style.display='block'; }
+      await stats(); await updateTrashCard();
+    },
+  });
+}
+
+/* ── BOOT ───────────────────────────────────────────────────────────────── */
+window.addEventListener('load',async()=>{
+  try{
+    Config.clientId = window.PhotoCloudConfig ? await window.PhotoCloudConfig.getClientId() : '';
+  }catch(e){ console.warn('Config load failed',e); Config.clientId=''; }
+  $('boot-loading').style.display='none';
+
+  if(!Config.clientId){ $('not-configured-screen').style.display='flex'; return; }
+  $('sign-in-screen').style.display='flex';
+
+  const t=setInterval(()=>{ if(window.google?.accounts?.oauth2){ clearInterval(t); initGIS(); } },200);
+
+  $('sign-in-btn').addEventListener('click',()=>{
+    if(!tc){ alert('Loading auth…'); return; }
+    tc.requestAccessToken();
+  });
+
+  $('sign-out-btn').addEventListener('click',()=>{
+    if(S.token) google.accounts.oauth2.revoke(S.token,()=>{});
+    S.token=null; setConnected(false);
+    $('dashboard').style.display='none'; $('user-auth').style.display='none'; $('sign-in-screen').style.display='flex';
+  });
+
+  $('pick-btn').addEventListener('click',async()=>{
+    if(!window.showDirectoryPicker){ alert('Requires Chrome or Edge 86+'); return; }
+    try{ S.dir=await window.showDirectoryPicker({mode:'readwrite'}); $$('folder-name',S.dir.name); $('folder-display').style.display='flex'; $('sync-btn').disabled=false; setStep(2,'done'); }
+    catch(e){ if(e.name!=='AbortError') alert('Folder error: '+e.message); }
+  });
+
+  $('scan-btn').addEventListener('click',async()=>{ if(!S.token){ alert('Sign in first'); return; } show('progress-section'); await scan(); });
+  $('sync-btn').addEventListener('click',sync);
+  $('log-btn').addEventListener('click',()=>{ const l=$('photo-log'); l.style.display=l.style.display==='none'?'block':'none'; });
+  $('mark-trashed-btn').addEventListener('click',markTrashed);
+
+  if(!window.showDirectoryPicker){ const w=document.createElement('div'); w.className='browser-warning'; w.textContent='⚠️ This app requires Chrome or Edge 86+ for folder access.'; document.body.appendChild(w); }
+});
+</script>
+</body>
+</html>

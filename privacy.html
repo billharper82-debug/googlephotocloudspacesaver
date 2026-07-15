@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Privacy Policy — Photo Cloud Space Saver</title>
+  <meta name="description" content="Privacy Policy for Photo Cloud Space Saver: what Google data we access, how it's used, and why no data ever touches a third-party server."/>
+  <meta name="google-site-verification" content="-l2bH2VNU_xR_smdq5LQBkLg7wDr5T2TcUOXaSYGIgQ" />
+  <link rel="icon" href="logo_512.png" type="image/png"/>
+  <meta name="theme-color" content="#1a73e8"/>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="header-inner">
+    <a href="home.html" class="brand">
+      <img src="logo_512.png" alt="Photo Cloud Space Saver logo" class="brand-logo"/>
+      Photo Cloud Space Saver
+    </a>
+    <button class="nav-toggle" id="nav-toggle" aria-label="Toggle navigation" aria-expanded="false"><span></span><span></span><span></span></button>
+    <nav class="site-nav" id="site-nav">
+      <a href="home.html">Home</a>
+      <a href="privacy.html" class="active">Privacy</a>
+      <a href="terms.html">Terms</a>
+      <a href="index.html" class="btn-launch">Open App →</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page prose">
+  <h1>Privacy Policy</h1>
+  <p class="updated">Last updated: July 2026</p>
+
+  <p>Photo Cloud Space Saver ("the app", "we", "our") is a browser-based tool that helps you download your Google Photos to your local device and free up Google cloud storage space. This policy explains exactly what data the app accesses, how it is used, and your rights.</p>
+
+  <div class="callout">
+    <strong>Summary:</strong> The app runs entirely in your browser. Your photos travel directly from Google's servers to your computer — never through any server we operate, because we don't operate one. We do not sell, share, or monetize your data in any way.
+  </div>
+
+  <h2>1. Google user data we access</h2>
+  <table>
+    <thead><tr><th>Scope</th><th>Data accessed</th><th>Purpose</th></tr></thead>
+    <tbody>
+      <tr><td><code>photoslibrary.readonly</code></td><td>Your Google Photos library (list of photos/videos and their content)</td><td>To list and download your photos/videos so they can be saved to your chosen local folder. Read-only — the app cannot upload, edit, or delete items in your library via this scope.</td></tr>
+      <tr><td><code>drive.metadata.readonly</code></td><td>Google Drive storage quota metadata only (bytes used / total)</td><td>To display your live storage usage dashboard. No Drive files, folders, or content are ever read or listed.</td></tr>
+      <tr><td><code>profile</code>, <code>email</code></td><td>Your name, email address, profile photo</td><td>To display which Google account is connected in the app header.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>2. How your data is used and stored</h2>
+  <ul>
+    <li>Photos and videos are downloaded <strong>directly from Google to your device</strong>, in your browser. They are never uploaded to, stored on, or transmitted through any server we control.</li>
+    <li>We do not collect, log, sell, or share any of your personal data, photos, or account information with anyone, including advertisers or analytics providers.</li>
+    <li>Sync progress (which items have been downloaded, and which have been marked as moved to Trash) is stored <strong>only in your browser's local IndexedDB</strong>, so the app can avoid re-downloading photos you've already saved. This data never leaves your device.</li>
+    <li>Your Google OAuth access token is held in memory for the current browser session only and is not persisted to disk by the app.</li>
+  </ul>
+
+  <h2>3. No server involved</h2>
+  <p>Photo Cloud Space Saver is a fully client-side web application, hosted as static files. It runs entirely in your browser. There is no backend server, no database, and no analytics or tracking scripts of any kind.</p>
+
+  <h2>4. Third-party services used</h2>
+  <ul>
+    <li><strong>Google OAuth 2.0 / Google Identity Services</strong> — used for authentication and to call the Google Photos Library API and Drive API on your behalf. Governed by <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google's Privacy Policy</a>.</li>
+    <li><strong>OpenStreetMap Nominatim</strong> — used only to reverse-geocode GPS coordinates already present in a photo's EXIF data, to build a location-based filename. Only approximate latitude/longitude is sent; no photo content, filenames, or account information are ever transmitted to this service.</li>
+  </ul>
+
+  <h2>5. Google API Services User Data Policy</h2>
+  <p>Photo Cloud Space Saver's use and transfer to any other app of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+
+  <h2>6. Data retention and deletion</h2>
+  <p>We retain no data on any server — there is nothing for us to delete. Locally stored sync progress in your browser can be erased at any time by clearing your browser's site data for this page, or by using the app's own controls. Deleting the local data does not affect your photos in Google Photos.</p>
+
+  <h2>7. Revoking access</h2>
+  <p>You can revoke this app's access to your Google account at any time from <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">myaccount.google.com/permissions</a>, or by using the "Sign out" button in the app.</p>
+
+  <h2>8. Children's privacy</h2>
+  <p>This app is not directed at children under 13 and does not knowingly collect information from children.</p>
+
+  <h2>9. Changes to this policy</h2>
+  <p>We may update this policy from time to time. The "Last updated" date at the top of this page reflects the most recent revision. Continued use of the app after a change constitutes acceptance of the updated policy.</p>
+
+  <h2>10. Contact</h2>
+  <p>For questions about this privacy policy or your data, contact: <a href="mailto:billharper82@gmail.com">billharper82@gmail.com</a></p>
+
+  <hr/>
+  <p style="font-size:13px;color:var(--muted);">© 2026 Photo Cloud Space Saver. All rights reserved.</p>
+</main>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <span class="footer-copy">© 2026 Photo Cloud Space Saver</span>
+    <span class="footer-credit">Developed by <strong>Suman Gona</strong></span>
+  </div>
+</footer>
+
+<script>
+  document.getElementById('nav-toggle').addEventListener('click', function () {
+    var nav = document.getElementById('site-nav');
+    var open = nav.classList.toggle('open');
+    this.setAttribute('aria-expanded', open);
+  });
+</script>
+</body>
+</html>
